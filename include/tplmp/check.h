@@ -1,7 +1,7 @@
-#ifndef _TPLMP_TYPECHECK
-#define _TPLMP_TYPECHECK
+#ifndef _TPLMP_CHECK
+#define _TPLMP_CHECK
 
-#include "base.h"
+#include "type.h"
 
 namespace tplmp
 {
@@ -9,56 +9,56 @@ namespace tplmp
 #define __assert_is_class__(class_name) static_assert(tplmp::is_class<class_name>::value, "'" #class_name "' must be class type")
 #define __assert_is_derived__(derived_name, base_name) static_assert(tplmp::is_derived<derived_name, base_name>::value, "'" #derived_name "' must be derived from " #base_name)
 
-template<typename _T>
+template<typename _Tp>
 struct is_ptr
 {
 	static const bool value = false;
 };
 
-template<typename _T>
-struct is_ptr<_T*>
+template<typename _Tp>
+struct is_ptr<_Tp*>
 {
 	static const bool value = true;
 };
 
-template<typename _T>
+template<typename _Tp>
 struct is_ref
 {
 	static const bool value = false;
 };
 
-template<typename _T>
-struct is_ref<_T&>
+template<typename _Tp>
+struct is_ref<_Tp&>
 {
 	static const bool value = true;
 };
 
-template<typename _T>
+template<typename _Tp>
 struct is_x
 {
 	static const bool value = false;
 };
 
-template<typename _T>
-struct is_x<_T&&>
+template<typename _Tp>
+struct is_x<_Tp&&>
 {
 	static const bool value = true;
 };
 
 /**
  * @brief 用作匹配具有非模板重载的重载模板函数的占位符。
- * 		  这个占位符对应的非模板重载函数参数类型必须是_T1/_T2，重载模板函数参数类型必须是_T2/_T1，且这两个参数必须传入本类对象。
- * 		  非模板重载函数的参数类型为_T1，以匹配的重载模板函数参数类型为_T2为例：
- * 		  (1)如果_T2可以转换为_T1，则目标重载模板函数的_T1模板重载和_T2模板重载均为有效候选者，但
- * 		  _T1模板重载接收const __conversion_placeholder* this参数，最终为_T1；
- * 		  _T2模板重载接收__conversion_placeholder* this参数，之后_T2可以二次转换最终为_T1。
+ * 		  这个占位符对应的非模板重载函数参数类型必须是_Tp1/_Tp2，重载模板函数参数类型必须是_Tp2/_Tp1，且这两个参数必须传入本类对象。
+ * 		  非模板重载函数的参数类型为_Tp1，以匹配的重载模板函数参数类型为_Tp2为例：
+ * 		  (1)如果_Tp2可以转换为_Tp1，则目标重载模板函数的_Tp1模板重载和_Tp2模板重载均为有效候选者，但
+ * 		  _Tp1模板重载接收const __conversion_placeholder* this参数，最终为_Tp1；
+ * 		  _Tp2模板重载接收__conversion_placeholder* this参数，之后_Tp2可以二次转换最终为_Tp1。
  * 		  在通常情况下，这两个模板函数实例需要按照后述规则1，根据调用对象是否有const修饰符确定优先级。
- * 		  如果调用对象为非const对象，则优先调用operator _T2&()；若为const对象，则优先调用operator _T1&() const
- * 		  (2)如果_T2不能转换为_T1，则目标重载模板函数的_T1模板重载和_T2模板重载均为有效候选者，但
- * 		  _T1模板重载接收const __conversion_placeholder* this参数，最终为_T1；
- * 		  _T2模板重载接收__conversion_placeholder* this参数，最终为_T2。
+ * 		  如果调用对象为非const对象，则优先调用operator _Tp2&()；若为const对象，则优先调用operator _Tp1&() const
+ * 		  (2)如果_Tp2不能转换为_Tp1，则目标重载模板函数的_Tp1模板重载和_Tp2模板重载均为有效候选者，但
+ * 		  _Tp1模板重载接收const __conversion_placeholder* this参数，最终为_Tp1；
+ * 		  _Tp2模板重载接收__conversion_placeholder* this参数，最终为_Tp2。
  * 		  两种重载都合法，因此需要考虑非模板重载进一步决议。
- * 		  _T2模板重载与_T2非重载模板函数都接收非const对象，优先级高于_T1模板重载，但由于优先匹配非模板函数，因此重载决议为非模板重载函数_T2.
+ * 		  _Tp2模板重载与_Tp2非重载模板函数都接收非const对象，优先级高于_Tp1模板重载，但由于优先匹配非模板函数，因此重载决议为非模板重载函数_Tp2.
  * 		  注：在同等优先级下，函数匹配优先非模板函数，仅当非模板函数不存在时才实例化重载模板函数。函数匹配的优先级为：
  * 		  1. 参数类型完全匹配，包括形参和实参的const修饰符也能匹配
  * 		  2. 形参接收const T，实参为T
@@ -66,38 +66,38 @@ struct is_x<_T&&>
  * 		  4. 标准转换，参数类型原生的可隐式转换，例如整形转浮点型，派生类->基类
  * 		  5. 用户定义转换（UDC），即构造函数和operator T()
  * 		  6. 能匹配上述任意一条规则，且具有变长参数列表，即最后形参为...
- * 		  综上所述，当传入实参为非const对象时，若_T2可转换为_T1，则始终匹配_T2&模板重载实例化；否则始终匹配_T1&非模板重载
+ * 		  综上所述，当传入实参为非const对象时，若_Tp2可转换为_Tp1，则始终匹配_Tp2&模板重载实例化；否则始终匹配_Tp1&非模板重载
  */
-template<typename _T1, typename _T2>
+template<typename _Tp1, typename _Tp2>
 struct __conversion_placeholder
 {
 	/**
-	 * const关键字用于标记operator _T1&()是const函数，即operator _T1&(const __conversion_placeholder* this)，this为隐藏参数，其作用为：
-	 * 1. 当_T1 = _T2时，两个operator转换函数不会导致重定义
+	 * const关键字用于标记operator _Tp1&()是const函数，即operator _Tp1&(const __conversion_placeholder* this)，this为隐藏参数，其作用为：
+	 * 1. 当_Tp1 = _Tp2时，两个operator转换函数不会导致重定义
 	 * 2. const对象调用优先级更高
 	 */
-	inline operator _T1&() const noexcept
+	inline operator _Tp1&() const noexcept
 	{
-		return decl<_T1>::ref();
+		return decl<_Tp1>::ref();
 	}
 
-	inline operator _T1*() const noexcept
+	inline operator _Tp1*() const noexcept
 	{
-		return decl<_T1>::ptr();
+		return decl<_Tp1>::ptr();
 	}
 
 	/**
-	 * operator _T2&(__conversion_placeholder* this)，this为隐藏参数
+	 * operator _Tp2&(__conversion_placeholder* this)，this为隐藏参数
 	 * 非const对象调用优先级更高
 	 */
-	inline operator _T2&() noexcept
+	inline operator _Tp2&() noexcept
 	{
-		return decl<_T2>::ref();
+		return decl<_Tp2>::ref();
 	}
 
-	inline operator _T2*() noexcept
+	inline operator _Tp2*() noexcept
 	{
-		return decl<_T2>::ptr();
+		return decl<_Tp2>::ptr();
 	}
 
 	/**
@@ -108,14 +108,14 @@ struct __conversion_placeholder
 	/**
 	 * @brief const对象
 	 */
-	static constexpr __conversion_placeholder<_T1, _T2> _const{};
+	static constexpr __conversion_placeholder<_Tp1, _Tp2> _const{};
 };
 
 /**
- * @brief 测试_Original -> _Target是否可转换。
+ * @brief 测试_Original -> _Tparget是否可转换。
  * 		  包含隐式转换、用户自定义转换，通过函数重载决议优先级区分是否可转换，不需要实际的转换计算，因此避免了private、protected继承的情况下因权限问题而抛出编译错误
  */
-template<typename _Original, typename _Target>
+template<typename _Original, typename _Tparget>
 struct is_convertible
 {
 private:
@@ -123,60 +123,69 @@ private:
 	 * 注：此处不是SFINAE（因此不能使用变长参数列表...），而是函数重载决议优先级，即从多个有效候选函数中决议出最优的那个使用。
 	 * 为了保证非模板函数优先匹配，第二个参数必须与传入__check()的第二个参数类型完全一致
 	 */
-	static _false __check(_Target, int) noexcept;
+	static _false __check(_Tparget, int) noexcept;
 
 	template<typename _Any>
 	static _true __check(_Original, _Any) noexcept;
 
 public:
 	/**
-	 * 非const对象，若可转换则__conversion_placeholder()返回类型为_Original，否则返回类型有两种候选：_Original、_Target，需要与非模板函数进一步匹配决议。
+	 * 非const对象，若可转换则__conversion_placeholder()返回类型为_Original，否则返回类型有两种候选：_Original、_Tparget，需要与非模板函数进一步匹配决议。
 	 * __check()未实际计算，不会抛出编译错误。
 	 */
-	static const bool value = decltype(__check(__conversion_placeholder<_Target, _Original>(), int()))::value;
+	static const bool value = decltype(__check(__conversion_placeholder<_Tparget, _Original>(), int()))::value;
 };
 
 /**
- * @brief 判断是否是基础类型，如果是则结果为true，如果不是（是类）则返回false。可以传入指针、引用等，得到的依旧是原本类型
+ * @brief 判断是否是C++标准规定的基础类型
  */
-template<typename _T>
-struct is_primitive
+template<typename _Tp>
+struct is_fundamental
 {
 	static const bool value = false;
 };
 
-#define	__define_primitive_type__(_T)\
+#define	__def_fundamental_type__(_Tp)\
 		template<>\
-		struct is_primitive<_T>\
+		struct is_fundamental<_Tp>\
 		{\
 			static const bool value = true;\
 		};
 
-__define_primitive_type__(char)
-__define_primitive_type__(unsigned char)
-__define_primitive_type__(short int)
-__define_primitive_type__(unsigned short int)
-__define_primitive_type__(int)
-__define_primitive_type__(unsigned int)
-__define_primitive_type__(long int)
-__define_primitive_type__(unsigned long int)
-__define_primitive_type__(long long int)
-__define_primitive_type__(unsigned long long int)
-__define_primitive_type__(float)
-__define_primitive_type__(double)
-__define_primitive_type__(long double)
-__define_primitive_type__(bool)
-__define_primitive_type__(void)
+__def_fundamental_type__(char)
+__def_fundamental_type__(signed char)
+__def_fundamental_type__(unsigned char)
+__def_fundamental_type__(wchar_t)
+__def_fundamental_type__(char16_t)
+__def_fundamental_type__(char32_t)
 
-#undef __define_primitive_type__
+__def_fundamental_type__(short int)
+__def_fundamental_type__(unsigned short int)
+__def_fundamental_type__(int)
+__def_fundamental_type__(unsigned int)
+__def_fundamental_type__(long int)
+__def_fundamental_type__(unsigned long int)
+__def_fundamental_type__(long long int)
+__def_fundamental_type__(unsigned long long int)
+
+__def_fundamental_type__(float)
+__def_fundamental_type__(double)
+__def_fundamental_type__(long double)
+
+__def_fundamental_type__(bool)
+
+__def_fundamental_type__(void)
+__def_fundamental_type__(decltype(nullptr))
+
+#undef __def_fundamental_type__
 
 /**
  * @brief 判断T是否是类
  */
-template<typename _T>
+template<typename _Tp>
 struct is_class
 {
-	static const bool value = !is_primitive<_T>::value && !is_ptr<_T>::value;
+	static const bool value = !is_fundamental<_Tp>::value && !is_ptr<_Tp>::value;
 };
 
 /**
@@ -191,10 +200,10 @@ struct is_derived
 /**
  * @brief 检测是否可赋值
  */
-template<typename _Src, typename _Target>
+template<typename _Src, typename _Tparget>
 struct is_assignable
 {
-	static const bool value = type_equal<_Src, _Target>::value || is_convertible<_Src, _Target>::value;
+	static const bool value = type_equal<_Src, _Tparget>::value || is_convertible<_Src, _Tparget>::value;
 };
 
 /*
@@ -244,12 +253,12 @@ struct is_assignable
  * 		  注：必须指定命名空间的原因是，如果检测类Detect的命名空间A与目标类的命名空间B不同，那么不带命名空间所声明的friend class实际上是B::Detect，而不是A::Detect，将导致设置友元失败
  */
 #define __decl_exist_memb_with_type__(check_name, memb_name)\
-		template<typename _Class, typename _T>\
+		template<typename _Class, typename _Tp>\
 		struct check_name\
 		{\
 		private:\
 			check_name() = delete;\
-			template<typename _DeducedClass = _Class, _T _DeducedClass::*_pMemb = &_DeducedClass::memb_name>\
+			template<typename _DeducedClass = _Class, _Tp _DeducedClass::*_pMemb = &_DeducedClass::memb_name>\
 			static constexpr bool __check(int) noexcept\
 			{\
 				return true;\
@@ -269,4 +278,4 @@ struct is_assignable
 
 }
 
-#endif //_TPLMP_TYPECHECK
+#endif //_TPLMP_CHECK

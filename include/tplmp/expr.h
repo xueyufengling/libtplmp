@@ -1,9 +1,8 @@
 #ifndef _TPLMP_EXPR
 #define _TPLMP_EXPR
 
-#include "base.h"
+#include "check.h"
 #include "tuple.h"
-#include "type_check.h"
 
 namespace tplmp
 {
@@ -37,7 +36,7 @@ struct expr
 
 protected:
 	template<size_t ..._OperandIndexes>
-	inline constexpr _T __value_impl(type_pack<_size_t<_OperandIndexes> ...>)
+	inline constexpr _T __value_impl(type_list<_size_t<_OperandIndexes> ...>)
 			noexcept(noexcept(_Op::eval(((_T)operands.template at<_OperandIndexes>().value()) ...)))
 	{
 		return _Op::eval(((_T)operands.template at<_OperandIndexes>().value()) ...);

@@ -1,8 +1,11 @@
 #ifndef _TPLMP_FRIENDINJECT
 #define _TPLMP_FRIENDINJECT
 
-#include <ppmp/base.h>
+#include <ppmp/cat.h>
+#include <ppmp/list.h>
 #include <ppmp/linguistic.h>
+
+#include "type.h"
 
 // expand_id统一使用0
 #if !defined(__tplmp_friend_inject_expand_id__)

@@ -1,7 +1,7 @@
 #ifndef _TPLMP_TUPLE
 #define _TPLMP_TUPLE
 
-#include "base.h"
+#include "type_list.h"
 
 namespace tplmp
 {
@@ -66,7 +66,7 @@ struct tuple<_FirstType, _RestTypes...> : __tuple_impl_base
 	}
 
 	template<typename _FuncType, size_t ..._Indexes>
-	__attribute__((always_inline)) inline auto __call_impl(_FuncType&& c, type_pack<_size_t<_Indexes> ...>) const
+	__attribute__((always_inline)) inline auto __call_impl(_FuncType&& c, type_list<_size_t<_Indexes> ...>) const
 			noexcept(
 			noexcept(c(decl<tuple<_RestTypes...> >::ref().template at<_Indexes>()...))
 			)

@@ -1,7 +1,8 @@
 #ifndef _TPLMP_UNIVPTR
 #define _TPLMP_UNIVPTR
 
-#include "base.h"
+#include "trait.h"
+#include "if.h"
 
 namespace tplmp
 {
