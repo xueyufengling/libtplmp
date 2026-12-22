@@ -9,6 +9,9 @@ namespace tplmp
 #define __assert_is_class__(class_name) static_assert(tplmp::is_class<class_name>::value, "'" #class_name "' must be class type")
 #define __assert_is_derived__(derived_name, base_name) static_assert(tplmp::is_derived<derived_name, base_name>::value, "'" #derived_name "' must be derived from " #base_name)
 
+/**
+ * @brief 检测_Tp是否是指针类型
+ */
 template<typename _Tp>
 struct is_ptr
 {
@@ -21,6 +24,9 @@ struct is_ptr<_Tp*>
 	static const bool value = true;
 };
 
+/**
+ * @brief 检测_Tp是否是引用类型
+ */
 template<typename _Tp>
 struct is_ref
 {
@@ -33,6 +39,9 @@ struct is_ref<_Tp&>
 	static const bool value = true;
 };
 
+/**
+ * @brief 检测是否是将亡值（x值）
+ */
 template<typename _Tp>
 struct is_x
 {
@@ -112,10 +121,10 @@ struct __conversion_placeholder
 };
 
 /**
- * @brief 测试_Original -> _Tparget是否可转换。
+ * @brief 测试_SrcTp -> _DestTp是否可转换。
  * 		  包含隐式转换、用户自定义转换，通过函数重载决议优先级区分是否可转换，不需要实际的转换计算，因此避免了private、protected继承的情况下因权限问题而抛出编译错误
  */
-template<typename _Original, typename _Tparget>
+template<typename _SrcTp, typename _DestTp>
 struct is_convertible
 {
 private:
@@ -123,34 +132,40 @@ private:
 	 * 注：此处不是SFINAE（因此不能使用变长参数列表...），而是函数重载决议优先级，即从多个有效候选函数中决议出最优的那个使用。
 	 * 为了保证非模板函数优先匹配，第二个参数必须与传入__check()的第二个参数类型完全一致
 	 */
-	static _false __check(_Tparget, int) noexcept;
+	static _false __check(_DestTp, int) noexcept;
 
 	template<typename _Any>
-	static _true __check(_Original, _Any) noexcept;
+	static _true __check(_SrcTp, _Any) noexcept;
 
 public:
 	/**
-	 * 非const对象，若可转换则__conversion_placeholder()返回类型为_Original，否则返回类型有两种候选：_Original、_Tparget，需要与非模板函数进一步匹配决议。
+	 * 非const对象，若可转换则__conversion_placeholder()返回类型为_SrcTp，否则返回类型有两种候选：_SrcTp、_DestTp，需要与非模板函数进一步匹配决议。
 	 * __check()未实际计算，不会抛出编译错误。
 	 */
-	static const bool value = decltype(__check(__conversion_placeholder<_Tparget, _Original>(), int()))::value;
+	static const bool value = decltype(__check(__conversion_placeholder<_DestTp, _SrcTp>(), int()))::value;
 };
 
 /**
- * @brief 判断是否是C++标准规定的基础类型
+ * @brief 判断是否是C++标准规定的基础类型，CV限定符不影响是否是基本类型。
  */
 template<typename _Tp>
-struct is_fundamental
+struct is_fundamental:
+		public __is_fundamental_impl<typename rm_cv<_Tp>::type>
+{
+};
+
+template<typename _Tp>
+struct __is_fundamental_impl
 {
 	static const bool value = false;
 };
 
 #define	__def_fundamental_type__(_Tp)\
-		template<>\
-		struct is_fundamental<_Tp>\
-		{\
-			static const bool value = true;\
-		};
+	template<>\
+	struct __is_fundamental_impl<_Tp>\
+	{\
+		static const bool value = true;\
+	};
 
 __def_fundamental_type__(char)
 __def_fundamental_type__(signed char)
@@ -180,12 +195,40 @@ __def_fundamental_type__(decltype(nullptr))
 #undef __def_fundamental_type__
 
 /**
- * @brief 判断T是否是类
+ * @brief 判断_Tp是否是类，纯语言层面无法实现完全正确的检测（无法分辨class、union），需要依赖于编译器拓展。
  */
 template<typename _Tp>
 struct is_class
 {
-	static const bool value = !is_fundamental<_Tp>::value && !is_ptr<_Tp>::value;
+	static const bool value = __is_class(_Tp);
+};
+
+/**
+ * @brief 判断_Tp是否是枚举
+ */
+template<typename _Tp>
+struct is_enum
+{
+	static const bool value = __is_enum(_Tp);
+};
+
+/**
+ * @brief 判断_Tp是否是强枚举，即enum class。
+ * 		  强枚举无法转换成整数。
+ */
+template<typename _Tp>
+struct is_scoped_enum
+{
+	static const bool value = is_enum<_Tp>::value && (!is_convertible<_Tp, int>::value);
+};
+
+/**
+ * @brief 判断_Tp是否是联合体
+ */
+template<typename _Tp>
+struct is_union
+{
+	static const bool value = __is_union(_Tp);
 };
 
 /**
@@ -200,14 +243,15 @@ struct is_derived
 /**
  * @brief 检测是否可赋值
  */
-template<typename _Src, typename _Tparget>
+template<typename _SrcTp, typename _DestTp>
 struct is_assignable
 {
-	static const bool value = type_equal<_Src, _Tparget>::value || is_convertible<_Src, _Tparget>::value;
+	static const bool value = type_equal<_SrcTp, _DestTp>::value || is_convertible<_SrcTp, _DestTp>::value;
 };
 
 /*
- * @brief 判断类中是否存在某个名称的成员，即具有指定名称的字段、函数、类型均可被判定为具有该成员，绕过访问权限。
+ * @brief 判断类中是否存在某个名称的成员，即具有指定名称的字段、函数、类型均可被判定为具有该成员，绕过访问权限，
+ * 		  注意：_Class必须是可继承的类型，即不能是基本类型、union、enum、非final类型等。
  *		  用法：在文件开头__decl_exist_memb__(检查器名, 成员名)，并使用__check_exist_memb__(检查器名, 类名)::value得到结果。
  *		  原理：
  *		  在模板参数推导过程中，对存在歧义的成员取成员取成员指针会不是硬错误，可以根据SFINAE机制不实例化该模板函数，转而调用__check(...)函数。注意如果在模板默认值而非推导中对不存在的成员取成员指针时会报错有歧义。
@@ -215,31 +259,32 @@ struct is_assignable
  *		  因此，不能直接对伪造类取成员指针，而应该将伪造类作为模板参数，对这个模板参数取成员指针，此时产生歧义就是在参数推导过程中取指针失败，可以通过SFINAE机制解决而非抛出编译错误。
  */
 #define __decl_exist_memb__(check_name, memb_name)\
-		template<typename _Class>\
-		struct check_name\
+	template<typename _Class>\
+	struct check_name\
+	{\
+	private:\
+		check_name() = delete;\
+		~check_name() = delete;\
+		struct __dummy_decl\
 		{\
-		private:\
-			check_name() = delete;\
-			struct __dummy_decl\
-			{\
-				char memb_name;\
-			};\
-			struct __dummy_class: _Class, __dummy_decl\
-			{\
-			};\
-			template<typename _Dummy>\
-			inline static constexpr bool __check(decltype(&_Dummy::memb_name)) noexcept\
-			{\
-				return false;\
-			}\
-			template<typename _Dummy>\
-			inline static constexpr bool __check(...) noexcept\
-			{\
-				return true;\
-			}\
-		public:\
-			static const bool value = __check<__dummy_class>(nullptr);\
-		};
+			char memb_name;\
+		};\
+		struct __dummy_class: _Class, __dummy_decl\
+		{\
+		};\
+		template<typename _Dummy>\
+		inline static constexpr bool __check(decltype(&_Dummy::memb_name)) noexcept\
+		{\
+			return false;\
+		}\
+		template<typename _Dummy>\
+		inline static constexpr bool __check(...) noexcept\
+		{\
+			return true;\
+		}\
+	public:\
+		static const bool value = __check<__dummy_class>(nullptr);\
+	};
 /**
  * @brief 是否存在指定名称的成员
  */
@@ -253,28 +298,95 @@ struct is_assignable
  * 		  注：必须指定命名空间的原因是，如果检测类Detect的命名空间A与目标类的命名空间B不同，那么不带命名空间所声明的friend class实际上是B::Detect，而不是A::Detect，将导致设置友元失败
  */
 #define __decl_exist_memb_with_type__(check_name, memb_name)\
-		template<typename _Class, typename _Tp>\
-		struct check_name\
+	template<typename _Class, typename _Tp>\
+	struct check_name\
+	{\
+	private:\
+		check_name() = delete;\
+		~check_name() = delete;\
+		template<typename _DeducedClass = _Class, _Tp _DeducedClass::*_pMemb = &_DeducedClass::memb_name>\
+		static constexpr bool __check(int) noexcept\
 		{\
-		private:\
-			check_name() = delete;\
-			template<typename _DeducedClass = _Class, _Tp _DeducedClass::*_pMemb = &_DeducedClass::memb_name>\
-			static constexpr bool __check(int) noexcept\
-			{\
-				return true;\
-			}\
-			static constexpr bool __check(...) noexcept\
-			{\
-				return false;\
-			}\
-		public:\
-			static const bool value = __check(int());\
-		};
+			return true;\
+		}\
+		static constexpr bool __check(...) noexcept\
+		{\
+			return false;\
+		}\
+	public:\
+		static const bool value = __check(int());\
+	};
 
 /**
  * @brief 是否存在指定名称和类型的成员
  */
 #define __check_exist_memb_with_type__(check_name, class_name, type) (check_name<class_name, type>::value)
+
+/*
+ * @brief 检测public权限下是否可以访问某个类成员，并不一定在源码中显示地具有相应的修饰符。例如非public继承导致的访问权限改变。
+ * 		  不要求_Class是可继承的。
+ * 		  protected、private、不存在的成员无法访问。
+ */
+#define __decl_public_access_memb__(check_name, memb_name)\
+	template<typename _Class>\
+	struct check_name\
+	{\
+	private:\
+		check_name() = delete;\
+		~check_name() = delete;\
+		template<typename _DeducedClass = _Class, decltype(&_DeducedClass::memb_name) = &_DeducedClass::memb_name>\
+		inline static constexpr bool __check(int) noexcept\
+		{\
+			return true;\
+		}\
+		inline static constexpr bool __check(...) noexcept\
+		{\
+			return false;\
+		}\
+	public:\
+		static const bool value = __check(int());\
+	};
+
+#define __check_public_access_memb__(check_name, class_name) (check_name<class_name>::value)
+
+/*
+ * @brief 检测protectede权限下是否可以访问某个类成员。
+ * 		  注意：要求_Class必须是可继承的。
+ * 		  private、不存在的成员无法访问。
+ */
+#define __decl_protected_access_memb__(check_name, memb_name)\
+	template<typename _Class>\
+	struct check_name\
+	{\
+	private:\
+		check_name() = delete;\
+		~check_name() = delete;\
+		struct __derived_class: public _Class\
+		{\
+			template<typename _DeducedClass = _Class, decltype(&_DeducedClass::memb_name) = &_DeducedClass::memb_name>\
+			inline static constexpr bool __check(int) noexcept\
+			{\
+				return true;\
+			}\
+			inline static constexpr bool __check(...) noexcept\
+			{\
+				return false;\
+			}\
+		};\
+	public:\
+		static const bool value = __derived_class::__check(int());\
+	};
+
+#define __check_protected_access_memb__(check_name, class_name) (check_name<class_name>::value)
+
+/*
+ * @brief 检测private权限下是否可以访问某个类成员。
+ * 		  注意：要求_Class必须是可继承的。
+ * 		  不存在的成员无法访问。
+ */
+#define __decl_private_access_memb__(check_name, memb_name) __decl_exist_memb__(check_name, memb_name)
+
+#define __check_private_access_memb__(check_name, class_name) __check_exist_memb__(check_name, memb_name)
 
 }
 
